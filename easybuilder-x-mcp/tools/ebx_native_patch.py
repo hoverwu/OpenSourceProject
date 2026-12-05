@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""EBX 原生 Changeset 增量补丁：捕获、预检、应用与回滚（hoverwu / 0.1.0）。"""
+"""EBX 原生 Changeset 增量补丁：捕获、预检、应用与回滚（hoverwu / 0.1.1）。"""
 import argparse
 import copy
 import hashlib
@@ -15,10 +15,12 @@ else:
     from ebx_ai_socket import EBXSocket, EBXSocketError, require_ok
 
 SCHEMA = "ebx-native-patch/1.0"
-OBJECT_TYPES = {"Text", "Numeric", "Lamp", "Button"}
-INTEGER_PROPERTIES = {"x", "y", "width", "height", "radius"}
+OBJECT_TYPES = {"Text", "Numeric", "Lamp", "Button", "Rectangle", "Ellipse"}
+INTEGER_PROPERTIES = {"x", "y", "width", "height", "radius", "frameRadius", "rotation"}
 REFERENCE_PROPERTIES = {"value", "readValue"}
 STRING_REFERENCE = re.compile(r"^String://.+:ID\[[0-9]+\]$")
+COLOR_VALUE = re.compile(r"^#[0-9A-Fa-f]{8}$")
+RECTANGLE_STYLES = {"solidLine", "dashLine", "dotLine", "dashDotLine", "dashDotDotLine", "noPen"}
 
 
 class PatchError(ValueError):
@@ -81,6 +83,8 @@ def normalize_property(property_name, value):
             raise PatchError("INVALID_VALUE", "%s 必须是整数" % property_name)
         if property_name in {"width", "height"} and value <= 0:
             raise PatchError("INVALID_VALUE", "%s 必须为正数" % property_name)
+        if property_name == "frameRadius" and value < 0:
+            raise PatchError("INVALID_VALUE", "frameRadius 必须为非负数")
         return value, str(value)
     if property_name == "padding":
         keys = {"top", "right", "bottom", "left"}
@@ -97,6 +101,22 @@ def normalize_property(property_name, value):
         if not isinstance(value, str) or not value.startswith("Variable://"):
             raise PatchError("INVALID_REFERENCE", "%s 必须是 Variable:// 引用" % property_name)
         return value, {"path": value}
+    if property_name in {"frameColor", "fill"}:
+        if not isinstance(value, str) or not COLOR_VALUE.fullmatch(value):
+            raise PatchError("INVALID_COLOR", "%s 必须是 #RRGGBBAA 颜色" % property_name)
+        return value, value
+    if property_name == "style":
+        if not isinstance(value, str) or value not in RECTANGLE_STYLES:
+            raise PatchError("INVALID_STYLE", "style 必须是受支持的 Rectangle 线型")
+        return value, value
+    if property_name in {"visible", "pinned"}:
+        if not isinstance(value, bool):
+            raise PatchError("INVALID_VALUE", "%s 必须是布尔值" % property_name)
+        return value, value
+    if property_name == "comment":
+        if not isinstance(value, str):
+            raise PatchError("INVALID_VALUE", "comment 必须是字符串")
+        return value, value
     raise PatchError("UNSUPPORTED_PROPERTY", "不支持的属性: %s" % property_name)
 
 
@@ -338,7 +358,7 @@ def capture(client, screen_name, evidence_dir):
     screen = screen_from_export(client.call("exportScreenView", {"screen_name": screen_name}))
     patch = {
         "schema": SCHEMA,
-        "generator": {"tool": "ebx_native_patch", "version": "0.1.0", "author": "hoverwu"},
+        "generator": {"tool": "ebx_native_patch", "version": "0.1.1", "author": "hoverwu"},
         "screen": screen_name,
         "base_hash": canonical_hash(screen),
         "operations": [],

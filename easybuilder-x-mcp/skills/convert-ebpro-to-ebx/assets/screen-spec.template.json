@@ -1,0 +1,47 @@
+{
+  "schema": "ebx-screen-spec/1.0",
+  "claim": "visual_reconstruction",
+  "baseline": {
+    "kind": "pdf",
+    "path": "<absolute-or-relative-path-to-rendered-baseline>",
+    "page": 1,
+    "logical_size": [1024, 600],
+    "sha256": "<sha256-of-baseline>"
+  },
+  "tags": [],
+  "used_tags": [],
+  "screen": {
+    "name": "<unique-screen-name-in-target-project>",
+    "width": 1024,
+    "height": 600,
+    "elements": [
+      {
+        "id": "bg",
+        "name": "画面背景",
+        "type": "rectangle",
+        "x": 0,
+        "y": 0,
+        "w": 1024,
+        "h": 600,
+        "fill": "#0B1420FF",
+        "style": "noPen",
+        "comment": "视觉重建基线；非源设计对象模型"
+      },
+      {
+        "id": "title",
+        "name": "标题",
+        "type": "text",
+        "x": 16,
+        "y": 12,
+        "w": 300,
+        "h": 36,
+        "text": "示例标题",
+        "fill": "#FFFFFF00",
+        "font_color": "#F2F6FCFF",
+        "font_size": 18,
+        "font_bold": true,
+        "alignment": {"horizontal": "left", "vertical": "center"}
+      }
+    ]
+  }
+}

@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 ebx_mcp_server.py - EasyBuilder X 专用 MCP 服务器（UIA + 坐标地图）
-author: hoverwu  version: 0.6.0  date: 2026-11-25
+author: hoverwu  version: 0.6.2  date: 2026-12-04
 
 定位：不是通用 uiautomation-mcp 的换皮，而是把 EBX 实测出来的
       「Ribbon 坐标地图 + 面板 UIA 语义 + 原生对话框 AutomationId」
@@ -858,8 +858,14 @@ def _click_button(dlg, names, nth=0):
             pass
     if len(hits) <= nth:
         return None
+    # Qt 对话框按钮在 Invoke 后可能立即失效；先读名字再点，避免点击成功后
+    # 读 Name 抛 COMError 导致上层误判失败。
+    try:
+        label = (hits[nth].Name or "").strip()
+    except Exception:
+        label = ""
     _click_element(hits[nth])
-    return (hits[nth].Name or "").strip()
+    return label
 
 
 def _dialog_text(dlg, limit=12):
@@ -1303,7 +1309,14 @@ def ebx_native_import(json_path: str, screen: str = "", variable_scope: str = "P
                       screens: list[str] | None = None, omit_text: bool = False,
                       dry_run: bool = False, port: int | None = None,
                       evidence_dir: str = "") -> dict:
-    """安全导入原生画面：实时 Schema、冲突阻断、严格结果检查和双重回读；dry_run 不写入。"""
+    """安全导入原生画面：实时 Schema、冲突阻断、严格结果检查和双重回读；dry_run 不写入。
+    真实导入只写当前工程内存，不会落盘 .ebxprj；返回 save_required=true 时须调用 ebx_save_as
+    或发送 Ctrl+S 保存，再关闭重开做持久化回读。Shape 的 rotation 由 codegen 0.2.2 起
+    输出 canonical "Ndeg"，fontSize 由 0.2.5 起输出 canonical "Npx"，避免 EBX 回读规范化后
+    verify_readback 误判。颜色是 #RRGGBBAA；无 String 资源时内联文字用 TextInput，
+    codegen 0.2.6 起对纯文字 TextInput 输出 picture:null 去除系统输入盒浅色底图。
+    实时 Schema 响应须先解包 result 字段，否则外层 ok/result 会让校验假通过。
+    """
     try:
         source_path = os.path.abspath(os.path.join(BASE, json_path))
         screen_names = set(screens) if screens is not None else None
@@ -1487,7 +1500,10 @@ def ebx_keys(combo: str) -> dict:
 
 @ebx_tool()
 def ebx_save_as(path: str) -> dict:
-    """另存为 .ebxprj：走文件后台与原生 #32770 对话框，ValuePattern 写全路径后点保存，并校验产物。"""
+    """另存为 .ebxprj：走文件后台与原生 #32770 对话框，ValuePattern 写全路径后点保存，并校验产物。
+    ebx_native_import 成功后必须用本工具或 Ctrl+S 落盘；仅 importScreenView 的 IMPORT_OK
+    不等于 .ebxprj 已保存。保存后应关闭重开并再次 getViewByScreenName/exportScreenView 复核。
+    """
     _ensure_uia_thread()
     if not _activate():
         return {"ok": False, "error": "EasyBuilder X 未运行"}

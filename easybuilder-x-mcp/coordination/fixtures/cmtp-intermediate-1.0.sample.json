@@ -1,0 +1,470 @@
+{
+  "schema": "cmtp-intermediate/1.0",
+  "sample_only": true,
+  "project": {
+    "id": "prj_synthetic",
+    "name": "合成转换契约样例",
+    "source": {
+      "path": "<SYNTHETIC>",
+      "size": 0,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "source_opened": false,
+    "ebpro_version": null,
+    "target": {
+      "hmi_model": null,
+      "ebx_version": null
+    },
+    "evidence": [
+      {
+        "level": "synthetic",
+        "source": "coordination/fixtures/cmtp-intermediate-1.0.sample.json",
+        "verified_at": "2026-11-26T21:03:00+08:00",
+        "boundary": "仅用于 Schema 与语义校验，不是用户工程提取结果。"
+      }
+    ]
+  },
+  "devices": [
+    {
+      "id": "dev_plc01",
+      "name": "PLC01",
+      "protocol": "Modbus TCP",
+      "driver": null,
+      "properties": {
+        "host": "192.0.2.1"
+      },
+      "evidence": [
+        {
+          "level": "synthetic",
+          "source": "fixture",
+          "verified_at": "2026-11-26T21:03:00+08:00",
+          "boundary": "地址与设备均为合成数据。"
+        }
+      ]
+    }
+  ],
+  "variables": [
+    {
+      "id": "var_temp",
+      "name": "rTempMeas",
+      "data_type": "REAL",
+      "scope": "Project",
+      "device_id": "dev_plc01",
+      "address": "D100",
+      "access": "read",
+      "properties": {},
+      "evidence": [
+        {
+          "level": "synthetic",
+          "source": "fixture",
+          "verified_at": "2026-11-26T21:03:00+08:00",
+          "boundary": "地址为合成数据。"
+        }
+      ]
+    },
+    {
+      "id": "var_setpoint",
+      "name": "rSetpoint",
+      "data_type": "REAL",
+      "scope": "Project",
+      "device_id": "dev_plc01",
+      "address": "D102",
+      "access": "readwrite",
+      "properties": {},
+      "evidence": [
+        {
+          "level": "synthetic",
+          "source": "fixture",
+          "verified_at": "2026-11-26T21:03:00+08:00",
+          "boundary": "地址为合成数据。"
+        }
+      ]
+    }
+  ],
+  "strings": [
+    {
+      "id": "str_title",
+      "value": "设备状态",
+      "translations": {},
+      "evidence": [
+        {
+          "level": "synthetic",
+          "source": "fixture",
+          "verified_at": "2026-11-26T21:03:00+08:00",
+          "boundary": "文本为合成数据。"
+        }
+      ]
+    },
+    {
+      "id": "str_start",
+      "value": "参数设定",
+      "translations": {},
+      "evidence": [
+        {
+          "level": "synthetic",
+          "source": "fixture",
+          "verified_at": "2026-11-26T21:03:00+08:00",
+          "boundary": "文本为合成数据。"
+        }
+      ]
+    },
+    {
+      "id": "str_popup",
+      "value": "提示",
+      "translations": {},
+      "evidence": [
+        {
+          "level": "synthetic",
+          "source": "fixture",
+          "verified_at": "2026-11-26T21:03:00+08:00",
+          "boundary": "文本为合成数据。"
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "id": "res_lamp",
+      "kind": "picture",
+      "name": "状态灯",
+      "source_format": "flbx",
+      "source_path": "<SYNTHETIC>/lamp.flbx",
+      "frames": [
+        {
+          "id": "frame_lamp_off",
+          "media_type": "image/png",
+          "source_path": "<SYNTHETIC>/off.png",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "width": 32,
+          "height": 32
+        },
+        {
+          "id": "frame_lamp_on",
+          "media_type": "image/png",
+          "source_path": "<SYNTHETIC>/on.png",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "width": 32,
+          "height": 32
+        }
+      ],
+      "states": [
+        {"name": "off", "frame_ids": ["frame_lamp_off"]},
+        {"name": "on", "frame_ids": ["frame_lamp_on"]}
+      ],
+      "properties": {},
+      "evidence": [
+        {
+          "level": "synthetic",
+          "source": "fixture",
+          "verified_at": "2026-11-26T21:03:00+08:00",
+          "boundary": "资源与状态均为合成数据，不证明 EBX 兼容。"
+        }
+      ]
+    }
+  ],
+  "screens": [
+    {
+      "id": "scr_main",
+      "name": "主画面",
+      "kind": "screen",
+      "width": 1024,
+      "height": 600,
+      "open_order": 0,
+      "background_resource_id": null,
+      "objects": [
+        {
+          "id": "obj_title",
+          "name": "标题",
+          "source_id": "src_1",
+          "source_type": "Text",
+          "target_type": "Text",
+          "mapping_status": "mapped",
+          "geometry": {"x": 20, "y": 20, "width": 300, "height": 40, "z_order": 0, "layer": "root"},
+          "properties": {"text": "设备状态"},
+          "bindings": [
+            {"property": "text", "direction": "read", "kind": "string", "ref": "str_title", "transform": null}
+          ],
+          "events": [],
+          "resource_refs": [],
+          "template_ref": null,
+          "children": [],
+          "visible": true,
+          "locked": false,
+          "evidence": [
+            {
+              "level": "synthetic",
+              "source": "fixture",
+              "verified_at": "2026-11-26T21:03:00+08:00",
+              "boundary": "对象为合成数据。"
+            }
+          ]
+        },
+        {
+          "id": "obj_temp",
+          "name": "当前温度",
+          "source_id": "src_2",
+          "source_type": "Numeric Display",
+          "target_type": "Numeric",
+          "mapping_status": "mapped",
+          "geometry": {"x": 20, "y": 80, "width": 160, "height": 50, "z_order": 1, "layer": "root"},
+          "properties": {"format": "0.0"},
+          "bindings": [
+            {"property": "readValue", "direction": "read", "kind": "variable", "ref": "var_temp", "transform": null}
+          ],
+          "events": [],
+          "resource_refs": [],
+          "template_ref": "tpl_motor",
+          "children": [],
+          "visible": true,
+          "locked": false,
+          "evidence": [
+            {
+              "level": "synthetic",
+              "source": "fixture",
+              "verified_at": "2026-11-26T21:03:00+08:00",
+              "boundary": "对象为合成数据。"
+            }
+          ]
+        },
+        {
+          "id": "obj_lamp",
+          "name": "运行灯",
+          "source_id": "src_3",
+          "source_type": "Lamp",
+          "target_type": "Lamp",
+          "mapping_status": "partial",
+          "geometry": {"x": 20, "y": 150, "width": 48, "height": 48, "z_order": 2, "layer": "root"},
+          "properties": {},
+          "bindings": [],
+          "events": [],
+          "resource_refs": ["res_lamp"],
+          "template_ref": null,
+          "children": [],
+          "visible": true,
+          "locked": false,
+          "evidence": [
+            {
+              "level": "synthetic",
+              "source": "fixture",
+              "verified_at": "2026-11-26T21:03:00+08:00",
+              "boundary": "多状态资源保真未验证。"
+            }
+          ]
+        },
+        {
+          "id": "obj_start",
+          "name": "导航_参数设定",
+          "source_id": "src_4",
+          "source_type": "Button",
+          "target_type": "Button",
+          "mapping_status": "mapped",
+          "geometry": {"x": 20, "y": 220, "width": 160, "height": 48, "z_order": 3, "layer": "root"},
+          "properties": {"text": "参数设定"},
+          "bindings": [
+            {"property": "text", "direction": "read", "kind": "string", "ref": "str_start", "transform": null}
+          ],
+          "events": [
+            {
+              "id": "ev_start_click",
+              "event_type": "clicked",
+              "conditions": [],
+              "actions": [
+                {"type": "change_screen", "target": "scr_settings", "animation": {"effect": "none"}}
+              ]
+            }
+          ],
+          "resource_refs": [],
+          "template_ref": null,
+          "children": [],
+          "visible": true,
+          "locked": false,
+          "evidence": [
+            {
+              "level": "synthetic",
+              "source": "fixture",
+              "verified_at": "2026-11-26T21:03:00+08:00",
+              "boundary": "导航动作是契约样例，未在 EBX 实测。"
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "level": "synthetic",
+          "source": "fixture",
+          "verified_at": "2026-11-26T21:03:00+08:00",
+          "boundary": "画面为合成数据。"
+        }
+      ]
+    },
+    {
+      "id": "scr_settings",
+      "name": "参数设定",
+      "kind": "screen",
+      "width": 1024,
+      "height": 600,
+      "open_order": 1,
+      "background_resource_id": null,
+      "objects": [
+        {
+          "id": "obj_setpoint",
+          "name": "温度设定",
+          "source_id": "src_5",
+          "source_type": "Numeric Input",
+          "target_type": "Numeric",
+          "mapping_status": "partial",
+          "geometry": {"x": 20, "y": 80, "width": 160, "height": 50, "z_order": 0, "layer": "root"},
+          "properties": {"format": "0.0"},
+          "bindings": [
+            {"property": "value", "direction": "readwrite", "kind": "variable", "ref": "var_setpoint", "transform": null}
+          ],
+          "events": [],
+          "resource_refs": [],
+          "template_ref": null,
+          "children": [],
+          "visible": true,
+          "locked": false,
+          "evidence": [
+            {
+              "level": "synthetic",
+              "source": "fixture",
+              "verified_at": "2026-11-26T21:03:00+08:00",
+              "boundary": "输入交互保真未验证。"
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "level": "synthetic",
+          "source": "fixture",
+          "verified_at": "2026-11-26T21:03:00+08:00",
+          "boundary": "画面为合成数据。"
+        }
+      ]
+    }
+  ],
+  "windows": [
+    {
+      "id": "win_popup",
+      "name": "提示窗口",
+      "kind": "window",
+      "width": 320,
+      "height": 120,
+      "show_on_start": false,
+      "background_resource_id": null,
+      "objects": [
+        {
+          "id": "obj_popup_text",
+          "name": "提示文字",
+          "source_id": "src_6",
+          "source_type": "Text",
+          "target_type": "Text",
+          "mapping_status": "mapped",
+          "geometry": {"x": 10, "y": 10, "width": 280, "height": 40, "z_order": 0, "layer": "root"},
+          "properties": {"text": "提示"},
+          "bindings": [
+            {"property": "text", "direction": "read", "kind": "string", "ref": "str_popup", "transform": null}
+          ],
+          "events": [],
+          "resource_refs": [],
+          "template_ref": null,
+          "children": [],
+          "visible": true,
+          "locked": false,
+          "evidence": [
+            {
+              "level": "synthetic",
+              "source": "fixture",
+              "verified_at": "2026-11-26T21:03:00+08:00",
+              "boundary": "窗口为合成数据；当前 Socket 不写 windows。"
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "level": "synthetic",
+          "source": "fixture",
+          "verified_at": "2026-11-26T21:03:00+08:00",
+          "boundary": "窗口为合成数据。"
+        }
+      ]
+    }
+  ],
+  "macros": [
+    {
+      "id": "macro_init",
+      "name": "初始化",
+      "source_format": "edm",
+      "source_path": "<SYNTHETIC>/init.edm",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "body": "// synthetic macro body",
+      "trigger": {"type": "on_start"},
+      "execution": {"mode": "unknown"},
+      "protection": {"encrypted": false, "read_only": false},
+      "evidence": [
+        {
+          "level": "synthetic",
+          "source": "fixture",
+          "verified_at": "2026-11-26T21:03:00+08:00",
+          "boundary": "宏为合成数据，未验证 EBPro/EBX 映射。"
+        }
+      ]
+    }
+  ],
+  "templates": [
+    {
+      "id": "tpl_motor",
+      "name": "Motor_Struct",
+      "source_kind": "EBPro Template",
+      "member_object_ids": ["obj_temp"],
+      "custom_properties": [
+        {"name": "Setpoint", "data_type": "REAL", "default": 0.0}
+      ],
+      "methods": [
+        {
+          "name": "WriteNumeric",
+          "parameters": ["Input:LREAL"],
+          "actions": [
+            {"type": "set_property", "target": "obj_temp", "property": "value", "value": {"parameter": "Input"}}
+          ]
+        }
+      ],
+      "events": [],
+      "definition": {},
+      "evidence": [
+        {
+          "level": "synthetic",
+          "source": "fixture",
+          "verified_at": "2026-11-26T21:03:00+08:00",
+          "boundary": "模板为合成数据，不证明自动迁移。"
+        }
+      ]
+    }
+  ],
+  "unsupported": [
+    {
+      "id": "unsup_lamp_animation",
+      "source_ref": "obj_lamp",
+      "category": "property",
+      "reason": "多状态资源与动画映射尚未验证。",
+      "fallback": "保留资源状态与源属性，进入人工复核；不得静默替换为单状态灯。",
+      "evidence": [
+        {
+          "level": "synthetic",
+          "source": "fixture",
+          "verified_at": "2026-11-26T21:03:00+08:00",
+          "boundary": "仅演示 unsupported 记录格式。"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "source_object_count": 6,
+    "mapped_count": 4,
+    "partial_count": 2,
+    "unsupported_count": 1,
+    "notes": "合成样例：object 的 mapped/partial 与 unsupported item 分别计数。"
+  }
+}

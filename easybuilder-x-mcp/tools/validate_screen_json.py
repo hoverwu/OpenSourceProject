@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""validate_screen_json.py - 校验 ebx-screen/1.0 画面 JSON 是否自洽（hoverwu / 0.1.0）
+"""validate_screen_json.py - 校验 ebx-screen/1.0 画面 JSON 是否自洽（hoverwu / 0.1.3）
 
 用法:
   python tools/validate_screen_json.py out/Alarm_Trend.screen.json [--screens 报警与趋势,主监控,...]
@@ -9,10 +9,18 @@
 import argparse
 import json
 import math
+import re
 import sys
 
-KNOWN_TYPES = {"static_text", "numeric_display", "indicator", "button"}
-KNOWN_KINDS = {"文本", "数值", "指示灯", "按钮"}
+KNOWN_TYPES = {"static_text", "text_input", "numeric_display", "indicator", "button", "rectangle", "ellipse"}
+KNOWN_KINDS = {"文本", "文本输入", "数值", "指示灯", "按钮", "矩形", "椭圆"}
+SHAPE_TYPES = {"rectangle", "ellipse"}
+RECTANGLE_STYLES = {"solidLine", "dashLine", "dotLine", "dashDotLine", "dashDotDotLine", "noPen"}
+COLOR_VALUE = re.compile(r"^#[0-9A-Fa-f]{8}$")
+STRING_REF_RE = re.compile(r"^String://.+:ID\[[0-9]+\]$")
+STATE_KEYS = ("fill_states", "font_color_states")
+ALIGNMENT_H = {"left", "center", "right"}
+ALIGNMENT_V = {"top", "center", "bottom"}
 
 
 def _number(value):
@@ -101,10 +109,10 @@ def validate(path, screens=None):
         if not isinstance(e, dict):
             continue
         eid = e.get("id")
-        if e.get("type") not in KNOWN_TYPES:
+        if not isinstance(e.get("type"), str) or e.get("type") not in KNOWN_TYPES:
             errors.append("未知 type: %r (%s)" % (e.get("type"), eid))
         kind = e.get("ebx_kind")
-        if kind is not None and kind not in KNOWN_KINDS:
+        if kind is not None and (not isinstance(kind, str) or kind not in KNOWN_KINDS):
             errors.append("未知 ebx_kind: %r (%s)" % (kind, eid))
         x, y, w, h = (e.get(k) for k in ("x", "y", "w", "h"))
         if not all(_number(v) for v in (x, y, w, h)):
@@ -115,6 +123,95 @@ def validate(path, screens=None):
             if _number(W) and _number(H) and (x < 0 or y < 0 or x + w > W or y + h > H):
                 errors.append("越界: %s (%s) [%s,%s,%s,%s] 画面 %sx%s"
                               % (e.get("name"), eid, x, y, w, h, W, H))
+        if e.get("type") in SHAPE_TYPES:
+            for forbidden in ("text", "tag", "readonly"):
+                if forbidden in e:
+                    errors.append("shape 不支持字段 %s: %s" % (forbidden, eid))
+            if e.get("type") == "ellipse" and "frame_radius" in e:
+                errors.append("ellipse 不支持 frame_radius: %s" % eid)
+            for key in ("frame_color", "fill"):
+                if key in e and (not isinstance(e[key], str) or not COLOR_VALUE.fullmatch(e[key])):
+                    errors.append("%s 必须是 #RRGGBBAA 颜色: %s" % (key, eid))
+            if "style" in e and (not isinstance(e["style"], str) or e["style"] not in RECTANGLE_STYLES):
+                errors.append("未知 shape style: %r (%s)" % (e["style"], eid))
+            if e.get("type") == "rectangle" and "frame_radius" in e and (
+                isinstance(e["frame_radius"], bool) or not isinstance(e["frame_radius"], int) or e["frame_radius"] < 0
+            ):
+                errors.append("frame_radius 必须是非负整数: %s" % eid)
+            if "rotation" in e and (isinstance(e["rotation"], bool) or not isinstance(e["rotation"], int)):
+                errors.append("rotation 必须是整数: %s" % eid)
+            for key in ("visible", "pinned"):
+                if key in e and not isinstance(e[key], bool):
+                    errors.append("%s 必须是布尔值: %s" % (key, eid))
+            if "comment" in e and not isinstance(e["comment"], str):
+                errors.append("comment 必须是字符串: %s" % eid)
+        # 显示样式对所有对象生效；Text/Button 也需要能表达前景色、字号与对齐。
+        state_count = e.get("state_count")
+        if state_count is not None and (isinstance(state_count, bool)
+                                        or not isinstance(state_count, int)
+                                        or not 1 <= state_count <= 256):
+            errors.append("state_count 必须是 1..256 的整数: %s" % eid)
+        for key in STATE_KEYS:
+            if key not in e:
+                continue
+            values = e[key]
+            if not isinstance(values, list) or not values:
+                errors.append("%s 必须是非空数组: %s" % (key, eid))
+                continue
+            if state_count is None:
+                errors.append("%s 需要同时声明 state_count: %s" % (key, eid))
+            elif len(values) != state_count:
+                errors.append("%s 长度必须等于 state_count: %s" % (key, eid))
+            for value in values:
+                if not isinstance(value, str) or not COLOR_VALUE.fullmatch(value):
+                    errors.append("%s 仅允许 #RRGGBBAA 颜色: %s" % (key, eid))
+        if "text_states" in e:
+            values = e["text_states"]
+            if not isinstance(values, list) or not values:
+                errors.append("text_states 必须是非空数组: %s" % eid)
+            else:
+                if state_count is None:
+                    errors.append("text_states 需要同时声明 state_count: %s" % eid)
+                elif len(values) != state_count:
+                    errors.append("text_states 长度必须等于 state_count: %s" % eid)
+                for value in values:
+                    if not isinstance(value, str) or not STRING_REF_RE.fullmatch(value):
+                        errors.append("text_states 仅允许 String://...:ID[n] 引用: %s" % eid)
+        if "font_color" in e and (not isinstance(e["font_color"], str)
+                                  or not COLOR_VALUE.fullmatch(e["font_color"])):
+            errors.append("font_color 必须是 #RRGGBBAA 颜色: %s" % eid)
+        if "fill" in e and (not isinstance(e["fill"], str)
+                            or not COLOR_VALUE.fullmatch(e["fill"])):
+            errors.append("fill 必须是 #RRGGBBAA 颜色: %s" % eid)
+        if "border" in e:
+            border = e["border"]
+            no_pen = isinstance(border, dict) and border == {"style": "noPen"}
+            full_pen = (isinstance(border, dict)
+                        and set(border) == {"style", "color", "width"}
+                        and border.get("style") in RECTANGLE_STYLES
+                        and isinstance(border.get("color"), str)
+                        and bool(COLOR_VALUE.fullmatch(border["color"]))
+                        and isinstance(border.get("width"), int)
+                        and not isinstance(border.get("width"), bool)
+                        and 0 <= border["width"] <= 255)
+            if not (no_pen or full_pen):
+                errors.append("border 必须是 noPen 或 {style,color,width} 对象: %s" % eid)
+        if "font_size" in e and (isinstance(e["font_size"], bool)
+                                 or not isinstance(e["font_size"], int)
+                                 or not 5 <= e["font_size"] <= 255):
+            errors.append("font_size 必须是 5..255 的整数: %s" % eid)
+        for key in ("font_bold", "font_italic", "font_underline", "visible", "pinned"):
+            if key in e and not isinstance(e[key], bool):
+                errors.append("%s 必须是布尔值: %s" % (key, eid))
+        if "alignment" in e:
+            alignment = e["alignment"]
+            if (not isinstance(alignment, dict)
+                    or set(alignment) != {"horizontal", "vertical"}
+                    or alignment.get("horizontal") not in ALIGNMENT_H
+                    or alignment.get("vertical") not in ALIGNMENT_V):
+                errors.append("alignment 必须是 {horizontal,vertical} 对象: %s" % eid)
+        if "comment" in e and not isinstance(e["comment"], str):
+            errors.append("comment 必须是字符串: %s" % eid)
         if e.get("readonly") is not None and not isinstance(e["readonly"], bool):
             errors.append("readonly 必须是布尔值: %s" % eid)
         if e.get("tag"):

@@ -18,13 +18,19 @@ def prop(name, value_type="int32_t", read_only=False):
 def schema():
     common = [prop(name) for name in ("x", "y", "width", "height", "radius")]
     common += [prop("text", "string"), prop("value", "double"), prop("readValue", "double")]
-    return {
-        "ok": True,
-        "result": {"objects": [
-            {"objectType": name, "properties": copy.deepcopy(common)}
-            for name in ("Text", "Numeric", "Lamp", "Button")
-        ]},
-    }
+    rectangle = [prop(name) for name in ("x", "y", "width", "height", "frameRadius", "rotation")]
+    rectangle += [
+        prop("frameColor", "color_t"), prop("fill", "gradient_t"), prop("style", "option"),
+        prop("visible", "bool"), prop("pinned", "bool"), prop("comment", "string"),
+    ]
+    objects = [
+        {"objectType": name, "properties": copy.deepcopy(common)}
+        for name in ("Text", "Numeric", "Lamp", "Button")
+    ]
+    objects.append({"objectType": "Rectangle", "properties": rectangle})
+    ellipse = [item for item in rectangle if item["name"] != "frameRadius"]
+    objects.append({"objectType": "Ellipse", "properties": copy.deepcopy(ellipse)})
+    return {"ok": True, "result": {"objects": objects}}
 
 
 def base_screen():
@@ -152,6 +158,100 @@ class NativePatchTests(unittest.TestCase):
             patch.normalize_property("text", "普通文字")
         with self.assertRaises(patch.PatchError):
             patch.normalize_property("fontBold", True)
+
+    def test_rectangle_property_normalization(self):
+        self.assertEqual(patch.normalize_property("frameRadius", 4), (4, "4"))
+        self.assertEqual(patch.normalize_property("rotation", 90), (90, "90"))
+        self.assertEqual(patch.normalize_property("frameColor", "#FF112233"), ("#FF112233", "#FF112233"))
+        self.assertEqual(patch.normalize_property("fill", "#80112233"), ("#80112233", "#80112233"))
+        self.assertEqual(patch.normalize_property("style", "dashLine"), ("dashLine", "dashLine"))
+        self.assertEqual(patch.normalize_property("visible", True), (True, True))
+        self.assertEqual(patch.normalize_property("pinned", False), (False, False))
+        self.assertEqual(patch.normalize_property("comment", "border"), ("border", "border"))
+
+    def test_rectangle_rejects_invalid_properties(self):
+        cases = [
+            ("frameRadius", -1), ("frameRadius", True), ("rotation", 1.5),
+            ("frameColor", "112233"), ("fill", "#123"), ("style", "unknown"),
+            ("visible", 1), ("pinned", "false"), ("comment", None),
+        ]
+        for name, value in cases:
+            with self.subTest(name=name, value=value), self.assertRaises(patch.PatchError):
+                patch.normalize_property(name, value)
+
+    def test_add_rectangle_entity_expands_native_operations(self):
+        document = {
+            "schema": patch.SCHEMA,
+            "screen": "测试画面",
+            "base_hash": patch.canonical_hash(self.client.screen),
+            "operations": [{
+                "type": "add_entity", "name": "边框", "object_type": "Rectangle",
+                "properties": {
+                    "x": 1, "y": 2, "width": 100, "height": 30,
+                    "frameColor": "#FF112233", "fill": "#80112233", "style": "solidLine",
+                    "frameRadius": 4, "rotation": 0, "visible": True, "pinned": False,
+                    "comment": "border",
+                },
+            }],
+        }
+        result = self.apply(document)
+        self.assertTrue(result["ok"], result)
+        obj = next(item for item in self.client.screen["objects"] if item["name"] == "边框")
+        self.assertEqual(obj["objectType"], "Rectangle")
+        self.assertEqual(obj["properties"]["frameColor"], "#FF112233")
+        self.assertEqual(obj["properties"]["frameRadius"], 4)
+        self.assertEqual(obj["properties"]["visible"], True)
+        operations = self.client.apply_calls[0]["operations"]
+        self.assertEqual(operations[0]["type"], "add_entity")
+        self.assertEqual(operations[1]["property"], "x")
+        self.assertEqual(operations[1]["value"], "1")
+
+    def test_rectangle_set_property_is_verified(self):
+        self.client.screen["objects"].append({
+            "name": "边框", "objectType": "Rectangle", "layer": "root",
+            "properties": {"x": 1, "y": 2, "width": 100, "height": 30, "frameColor": "#FF112233"},
+            "events": [],
+        })
+        document = {
+            "schema": patch.SCHEMA, "screen": "测试画面",
+            "base_hash": patch.canonical_hash(self.client.screen),
+            "operations": [{"type": "set_property", "entity": "边框", "property": "frameColor", "value": "#FF000000"}],
+        }
+        self.assertTrue(self.apply(document)["ok"])
+        obj = next(item for item in self.client.screen["objects"] if item["name"] == "边框")
+        self.assertEqual(obj["properties"]["frameColor"], "#FF000000")
+
+    def test_add_ellipse_entity_uses_shared_shape_properties(self):
+        document = {
+            "schema": patch.SCHEMA,
+            "screen": "测试画面",
+            "base_hash": patch.canonical_hash(self.client.screen),
+            "operations": [{
+                "type": "add_entity", "name": "椭圆", "object_type": "Ellipse",
+                "properties": {
+                    "x": 1, "y": 2, "width": 100, "height": 30,
+                    "frameColor": "#FF112233", "fill": "#80112233", "style": "dashLine",
+                    "rotation": 0, "visible": True, "pinned": False, "comment": "ellipse",
+                },
+            }],
+        }
+        result = self.apply(document)
+        self.assertTrue(result["ok"], result)
+        obj = next(item for item in self.client.screen["objects"] if item["name"] == "椭圆")
+        self.assertEqual(obj["objectType"], "Ellipse")
+        self.assertEqual(obj["properties"]["style"], "dashLine")
+
+    def test_ellipse_rejects_rectangle_only_radius(self):
+        document = {
+            "schema": patch.SCHEMA, "screen": "测试画面",
+            "base_hash": patch.canonical_hash(self.client.screen),
+            "operations": [{
+                "type": "add_entity", "name": "椭圆", "object_type": "Ellipse",
+                "properties": {"x": 1, "y": 2, "width": 100, "height": 30, "frameRadius": 4},
+            }],
+        }
+        with self.assertRaisesRegex(patch.PatchError, "不支持属性 frameRadius"):
+            self.apply(document)
 
     def test_dry_run_does_not_write(self):
         result = self.apply(dry_run=True)

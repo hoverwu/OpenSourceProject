@@ -2,7 +2,7 @@
 name: easybuilder-x-mcp
 description: >
   控制威纶通/威纶 EasyBuilder X（EBX）HMI 组态软件：UIA + Ribbon 坐标地图驱动启动、新建/打开/另存为、
-  放置元件、修改属性、编译、离线模拟与停止、画面枚举/切换、页面 JSON 导入、原生 Screen View 增量补丁与画面复用。配套专用 MCP 服务器（127.0.0.1:8788，31 个注册工具 / 4 个常驻入口）。
+  放置元件、修改属性、编译、离线模拟与停止、画面枚举/切换、页面 JSON 导入、原生 Screen View 增量补丁、画面复用与 EBPro→EBX 通用转换。配套专用 MCP 服务器（127.0.0.1:8788，31 个注册工具 / 4 个常驻入口）。
   触发场景：自动化操作 EasyBuilder X、处理 .ebxprj/.ebxobj 工程、威纶触摸屏画面批量编辑、
   编译与离线模拟验证、UIA 点不到 Ribbon 或画布、保存/打开原生对话框自动化。
 argument-hint: <任务，例如 "打开示例工程并编译">
@@ -10,7 +10,7 @@ argument-hint: <任务，例如 "打开示例工程并编译">
 
 # EasyBuilder X（威纶通）MCP 控制 Skill
 
-作者：hoverwu ｜ 版本：0.8.1（MCP 0.6.0，31 个注册工具 / 4 个常驻入口） ｜ 建立：2026-11-06（2026-11-07 补画面导航；2026-11-07 补 UIA 树模型；2026-11-24 至 25 补原生 Screen View、增量补丁、复用、实时 Schema 校验与分层调用）
+作者：hoverwu ｜ 版本：0.9.0（MCP 0.6.2，31 个注册工具 / 4 个常驻入口） ｜ 建立：2026-11-06（2026-11-07 补画面导航；2026-11-07 补 UIA 树模型；2026-11-24 至 25 补原生 Screen View、增量补丁、复用、实时 Schema 校验与分层调用；2026-12-05 补 EBPro→EBX 转换 Skill 与 CMTP 中间格式校验）
 事实源：`references/EASYBUILDERX-UIA-AGENT-GUIDE.md`（发布包/部署目录内；源稿开发时对应项目根目录同名文件，活文档，先读它）
 
 ## Overview
@@ -29,7 +29,7 @@ EasyBuilder X **没有公开承诺的稳定 API**（无 COM/SDK/插件/工程 CL
 ## 硬性前提
 
 1. **不需要 UAC。** EBX 全系 `asInvoker` / Medium IL；服务与脚本都用普通权限。
-2. **坐标一律用窗口内坐标。** 屏幕坐标 = 窗口内坐标 + 主窗 `BoundingRectangle` 左上角；窗口每次启动位置不同（见过 79,34 与 96,18），禁止硬编码屏幕坐标。
+2. **坐标一律用窗口内坐标。** 屏幕坐标 = 窗口内坐标 + 主窗 `BoundingRectangle` 左上角；窗口每次启动位置不同，禁止硬编码屏幕坐标。
 3. **Ribbon 只认坐标**：页签行 y=51，按钮行 y=100。
 4. **对话框有三种宿主**：原生文件框/消息框是独立顶层 `#32770`；EBX 自己的 Qt 消息框（如「是否要保存该工程文件?」）是无标题顶层 `Qt5QWindowIcon`；还有些对话框以子 `WindowControl` 挂在主窗子树里。三种都要找，且要跳过 1×1 的 `Qt5QWindowToolSaveBits*`。
 5. **画布操作只能坐标**；放完元件后属性面板可用 Name/ValuePattern 操作。
@@ -198,7 +198,7 @@ python tools\ebx_native_codegen.py examples\C2_Native_Sample.screen.json --scree
 - **Changeset**：`set_property` 用 `{type,entity,property,value}`；`entity` 是 `画面名/元件名`，不是 `Object://Screen:...`。已验证把文本设为既有 `String://Project:ID[31]`。
 - **地址批量修改**：`tags[].address` 不会改写原生绑定。改地址应操作变量库/设备标签，或先替换 JSON 的 tag 名再导入。
 - **实测结果**：8/8 控件导入；冲突检查、导入、读回、导出、诊断约 0.5 s。无绑定页编译 7.1 s；离线模拟进入该页并点击生成按钮跳转“参数设定”成功。
-- **复现测试**：`python -m unittest discover -s tools -p "test_ebx_*.py"`；验证器测试使用 `test_validate_screen_json.py`。当前完整离线回归共 79 项通过（75 EBX + 4 验证器）。不要对 `tools/` 使用宽泛 `test_*.py` 发现，里面有桌面调试脚本。
+- **复现测试**：`python -m unittest discover -s tools -p "test_ebx_*.py"`；验证器测试使用 `test_validate_*.py`。当前完整离线回归共 123 项（104 EBX + 19 验证器）；其中 4 项依赖本机实时 Schema 快照，发布包没有 `out/` 时自动跳过。不要对 `tools/` 使用宽泛 `test_*.py` 发现，里面有桌面调试脚本。
 
 ## 原生增量补丁（2026-11-25 实测）
 
@@ -243,6 +243,10 @@ python tools\ebx_native_codegen.py examples\C2_Native_Sample.screen.json --scree
 - 高 DPI / Ribbon 折叠 / 非中文界面下的坐标（需重采样）；
 - 机型/系列/方向的非默认选择；已有元件的移动/多选/对齐；未保存工程的新建确认分支。
 
+## EBPro → EBX 转换 Skill
+
+`skills/convert-ebpro-to-ebx/` 是通用转换流水线：适用于任意 `.cmtp/.emtp` 工程和任意画面数，不写死工程、页面、画面名或端口。它要求每次运行声明 `source_backed` / `visual_reconstruction` / `marker` 之一，复用本包的 `tools/validate_screen_json.py`、`tools/ebx_native_codegen.py`、Socket 客户端与双回读逻辑，并按 A0–A7 验收。`tools/validate_cmtp_intermediate.py` 与 `coordination/schemas/cmtp-intermediate-1.0.schema.json` 校验源侧中间模型。入口见该目录的 `SKILL.md`。
+
 ## 更新协议
 
 本 Skill 与 `EASYBUILDERX-UIA-AGENT-GUIDE.md` 是配套活文档。本会话内每获得一条新知识：
@@ -265,6 +269,7 @@ python tools\ebx_native_codegen.py examples\C2_Native_Sample.screen.json --scree
 - 原生预览：`tools/ebx_ai_socket.py` ｜ `tools/ebx_native_codegen.py` ｜ `tools/ebx_native_patch.py` ｜ `tools/ebx_native_reuse.py`
 - 分层目录：`tools/ebx_mcp_catalog.py` ｜ `tools/test_ebx_mcp_catalog.py` ｜ `tools/test_ebx_native_codegen_mcp.py`
 - 原生测试：`tools/test_ebx_ai_socket.py` ｜ `tools/test_ebx_native_codegen.py` ｜ `tools/test_ebx_native_patch.py` ｜ `tools/test_ebx_native_patch_mcp.py` ｜ `tools/test_ebx_native_reuse.py` ｜ `tools/test_ebx_mcp_open.py`
+- EBPro→EBX 转换：`skills/convert-ebpro-to-ebx/SKILL.md` ｜ 中间模型：`tools/validate_cmtp_intermediate.py` + `coordination/schemas/cmtp-intermediate-1.0.schema.json`
 - 交付说明：`examples/IMPORT_README.md`（导入前提/排错）｜ `examples/EXPORT_IMPORT_RUNBOOK.md`（导出与导入全过程）｜ `examples/NATIVE_PATCH_RUNBOOK.md`（增量补丁）｜ `examples/Native_Patch_Sample.json`
 - 运行产物：脚本默认写 `out/`，工程放 `work/`（两者都不入仓库）
 
@@ -272,6 +277,6 @@ python tools\ebx_native_codegen.py examples\C2_Native_Sample.screen.json --scree
 
 打包整个工具集时（项目根 zip）：
 
-- **必带**：`SKILL.md`、`README.md`、`ebx_mcp_server.py`、`start-ebx-mcp.bat`、`ebx-mcp-smoke-test.py`、`requirements.txt`、`tools/`（去掉 `__pycache__`）、`examples/` 下的 `Alarm_Trend.screen.json` + `C2_Native_Sample.screen.json` + `Native_Patch_Sample.json` + 三份说明文档、`references/` 三份知识文档（Guide / PLAN / Ledger；源稿开发时位于项目根目录）。
+- **必带**：`SKILL.md`、`README.md`、`ebx_mcp_server.py`、`start-ebx-mcp.bat`、`ebx-mcp-smoke-test.py`、`requirements.txt`、`tools/`（去掉 `__pycache__`）、`examples/` 下的 `Alarm_Trend.screen.json` + `C2_Native_Sample.screen.json` + `Native_Patch_Sample.json` + 三份说明文档、`references/` 三份知识文档（Guide / PLAN / Ledger；源稿开发时位于项目根目录）、`skills/convert-ebpro-to-ebx/`、`coordination/schemas/` + `coordination/fixtures/`。
 - **不带**：`__pycache__`、`out/`、`work/`（工程与 `.ebxobj` 体积大且可能含现场数据）、调试截图与日志、任何本机绝对路径配置。
-- 打包前先跑 `python tools/validate_screen_json.py examples/Alarm_Trend.screen.json` 与 `python tools/sync_skill.py --check`。
+- 打包前先跑 `python tools/validate_screen_json.py examples/Alarm_Trend.screen.json`、`python tools/validate_cmtp_intermediate.py coordination/fixtures/cmtp-intermediate-1.0.sample.json` 与 `python tools/sync_skill.py --check`。

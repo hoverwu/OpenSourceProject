@@ -1,0 +1,63 @@
+{
+  "schema": "cmtp-conversion-manifest/1.0",
+  "run_id": "<YYYYMMDD-HHMMSS>",
+  "completed_at": "<ISO-8601-with-offset>",
+  "status": "PARTIAL",
+  "acceptance_scope": "partial",
+  "source_model_blocked": true,
+  "claim": "visual_reconstruction | source_backed | marker",
+  "source": {
+    "path": "<source-cmtp-or-emtp>",
+    "size": 0,
+    "sha256": "",
+    "visual_baseline": ""
+  },
+  "target": {
+    "path": "<delivered-ebxprj>",
+    "size": 0,
+    "sha256": "",
+    "project_name": "<ebxprj-file-name>",
+    "ebx_version": "<observed-version>"
+  },
+  "screens": [
+    {
+      "name": "<screen-name>",
+      "object_count": 0,
+      "native_archive": "",
+      "evidence_dir": ""
+    }
+  ],
+  "tools": {
+    "python": "<python-with-jsonschema>",
+    "converter": "tools/ebx_native_codegen.py <version>",
+    "skill_scripts": "<skill>/scripts"
+  },
+  "stages": {
+    "A0": "PASS",
+    "A1": "PARTIAL",
+    "A2": "PASS",
+    "A3": "BLOCKED",
+    "A4": "PASS",
+    "A5": "PASS",
+    "A6": "INCONCLUSIVE",
+    "A7": "PARTIAL"
+  },
+  "gates": {
+    "live_schema": "PASS",
+    "conflicts": "PASS",
+    "dry_run": "PASS",
+    "import": "IMPORT_OK",
+    "dual_readback": "PASS",
+    "save_as": "PASS",
+    "reopen_dual_readback": "PASS",
+    "visual_screenshot": "PASS"
+  },
+  "unsupported": [],
+  "evidence": [],
+  "rollback": {
+    "required": true,
+    "snapshot": "",
+    "steps": [],
+    "verified": false
+  }
+}

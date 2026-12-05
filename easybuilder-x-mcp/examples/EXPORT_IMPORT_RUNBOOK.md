@@ -192,7 +192,7 @@ python tools\mcp_call_once.py ebx_import_screen_json "{\"json_path\":\"out/Alarm
 
 ```json
 {
-  "ok": true, "pid": 9828, "screen": "临时_导入测试", "elements": 40,
+  "ok": true, "pid": 1234, "screen": "临时_导入测试", "elements": 40,
   "schema": "ebx-screen/1.0", "log": "...\\out\\import_20261107_204815.log",
   "found": true, "running": false, "target": "临时_导入测试",
   "done": 1, "total": 40, "binds_ok": 0, "tasks_ok": 0,

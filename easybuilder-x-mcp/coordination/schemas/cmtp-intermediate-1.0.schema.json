@@ -1,0 +1,429 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:weintek:cmtp-intermediate:1.0",
+  "title": "CMTP to EasyBuilder X intermediate model",
+  "description": "A source-faithful, tool-neutral contract between EBPro extraction and EBX generation. It is not an EBX project format.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "sample_only",
+    "project",
+    "devices",
+    "variables",
+    "strings",
+    "resources",
+    "screens",
+    "windows",
+    "macros",
+    "templates",
+    "unsupported",
+    "coverage"
+  ],
+  "properties": {
+    "schema": {"const": "cmtp-intermediate/1.0"},
+    "sample_only": {"type": "boolean"},
+    "project": {"$ref": "#/$defs/project"},
+    "devices": {"type": "array", "items": {"$ref": "#/$defs/device"}},
+    "variables": {"type": "array", "items": {"$ref": "#/$defs/variable"}},
+    "strings": {"type": "array", "items": {"$ref": "#/$defs/string"}},
+    "resources": {"type": "array", "items": {"$ref": "#/$defs/resource"}},
+    "screens": {"type": "array", "items": {"$ref": "#/$defs/screen"}},
+    "windows": {"type": "array", "items": {"$ref": "#/$defs/window"}},
+    "macros": {"type": "array", "items": {"$ref": "#/$defs/macro"}},
+    "templates": {"type": "array", "items": {"$ref": "#/$defs/template"}},
+    "unsupported": {"type": "array", "items": {"$ref": "#/$defs/unsupported"}},
+    "coverage": {"$ref": "#/$defs/coverage"},
+    "metadata": {"type": "object", "additionalProperties": true}
+  },
+  "$defs": {
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["level", "source", "verified_at", "boundary"],
+      "properties": {
+        "level": {
+          "type": "string",
+          "enum": ["official", "live_verified", "historical", "static", "reported_static", "inferred", "unverified", "synthetic"]
+        },
+        "source": {"type": "string", "minLength": 1},
+        "verified_at": {"type": "string", "minLength": 1},
+        "boundary": {"type": "string", "minLength": 1}
+      }
+    },
+    "source_file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "size", "sha256"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "size": {"type": "integer", "minimum": 0},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "source", "source_opened", "target"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "source": {"$ref": "#/$defs/source_file"},
+        "source_opened": {"type": "boolean"},
+        "ebpro_version": {"type": ["string", "null"]},
+        "target": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["hmi_model", "ebx_version"],
+          "properties": {
+            "hmi_model": {"type": ["string", "null"]},
+            "ebx_version": {"type": ["string", "null"]}
+          }
+        },
+        "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}}
+      }
+    },
+    "geometry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "width", "height", "z_order", "layer"],
+      "properties": {
+        "x": {"type": "number"},
+        "y": {"type": "number"},
+        "width": {"type": "number", "exclusiveMinimum": 0},
+        "height": {"type": "number", "exclusiveMinimum": 0},
+        "z_order": {"type": "integer", "minimum": 0},
+        "layer": {"type": "string", "minLength": 1}
+      }
+    },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["property", "direction", "kind", "ref"],
+      "properties": {
+        "property": {"type": "string", "minLength": 1},
+        "direction": {"type": "string", "enum": ["read", "write", "readwrite"]},
+        "kind": {"type": "string", "enum": ["variable", "string", "resource", "property", "constant"]},
+        "ref": {"type": ["string", "null"]},
+        "transform": {"type": ["string", "null"]}
+      }
+    },
+    "condition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["expression"],
+      "properties": {
+        "expression": {"type": "string", "minLength": 1},
+        "scope": {"type": ["string", "null"]}
+      }
+    },
+    "action": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "method", "parameters"],
+          "properties": {
+            "type": {"const": "call"},
+            "method": {"type": "string", "minLength": 1},
+            "parameters": {"type": "object", "additionalProperties": true}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "target", "property", "value"],
+          "properties": {
+            "type": {"const": "set_property"},
+            "target": {"type": "string", "minLength": 1},
+            "property": {"type": "string", "minLength": 1},
+            "value": {}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "target", "animation"],
+          "properties": {
+            "type": {"const": "change_screen"},
+            "target": {"type": "string", "minLength": 1},
+            "animation": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["effect"],
+              "properties": {"effect": {"type": "string", "minLength": 1}}
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "macro_id"],
+          "properties": {
+            "type": {"const": "invoke_macro"},
+            "macro_id": {"type": "string", "minLength": 1}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "duration_ms"],
+          "properties": {
+            "type": {"const": "wait"},
+            "duration_ms": {"type": "integer", "minimum": 0}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "name", "parameters"],
+          "properties": {
+            "type": {"const": "custom"},
+            "name": {"type": "string", "minLength": 1},
+            "parameters": {"type": "object", "additionalProperties": true}
+          }
+        }
+      ]
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "event_type", "conditions", "actions"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "event_type": {"type": "string", "minLength": 1},
+        "conditions": {"type": "array", "items": {"$ref": "#/$defs/condition"}},
+        "actions": {"type": "array", "items": {"$ref": "#/$defs/action"}, "minItems": 1}
+      }
+    },
+    "object": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "name", "source_id", "source_type", "target_type", "mapping_status",
+        "geometry", "properties", "bindings", "events", "resource_refs", "evidence"
+      ],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "source_id": {"type": ["string", "null"]},
+        "source_type": {"type": "string", "minLength": 1},
+        "target_type": {"type": ["string", "null"]},
+        "mapping_status": {"type": "string", "enum": ["mapped", "partial", "unsupported"]},
+        "geometry": {"$ref": "#/$defs/geometry"},
+        "properties": {"type": "object", "additionalProperties": true},
+        "bindings": {"type": "array", "items": {"$ref": "#/$defs/binding"}},
+        "events": {"type": "array", "items": {"$ref": "#/$defs/event"}},
+        "resource_refs": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+        "template_ref": {"type": ["string", "null"]},
+        "children": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+        "visible": {"type": "boolean", "default": true},
+        "locked": {"type": "boolean", "default": false},
+        "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}, "minItems": 1}
+      }
+    },
+    "screen_base": {
+      "type": "object",
+      "required": ["id", "name", "width", "height", "objects", "evidence"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "width": {"type": "number", "exclusiveMinimum": 0},
+        "height": {"type": "number", "exclusiveMinimum": 0},
+        "background_resource_id": {"type": ["string", "null"]},
+        "objects": {"type": "array", "items": {"$ref": "#/$defs/object"}},
+        "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}, "minItems": 1}
+      }
+    },
+    "screen": {
+      "allOf": [
+        {"$ref": "#/$defs/screen_base"},
+        {
+          "type": "object",
+          "required": ["kind", "open_order"],
+          "properties": {
+            "kind": {"const": "screen"},
+            "open_order": {"type": "integer", "minimum": 0}
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "window": {
+      "allOf": [
+        {"$ref": "#/$defs/screen_base"},
+        {
+          "type": "object",
+          "required": ["kind", "show_on_start"],
+          "properties": {
+            "kind": {"const": "window"},
+            "show_on_start": {"type": "boolean"}
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "device": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "protocol", "driver", "properties", "evidence"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "protocol": {"type": "string", "minLength": 1},
+        "driver": {"type": ["string", "null"]},
+        "properties": {"type": "object", "additionalProperties": true},
+        "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}, "minItems": 1}
+      }
+    },
+    "variable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "data_type", "scope", "device_id", "address", "access", "evidence"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "data_type": {"type": "string", "minLength": 1},
+        "scope": {"type": "string", "minLength": 1},
+        "device_id": {"type": ["string", "null"]},
+        "address": {"type": ["string", "null"]},
+        "access": {"type": "string", "enum": ["read", "write", "readwrite"]},
+        "properties": {"type": "object", "additionalProperties": true},
+        "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}, "minItems": 1}
+      }
+    },
+    "string": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "value", "evidence"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "value": {"type": "string"},
+        "translations": {"type": "object", "additionalProperties": {"type": "string"}},
+        "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}, "minItems": 1}
+      }
+    },
+    "resource_frame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "media_type", "source_path", "sha256"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "media_type": {"type": "string", "minLength": 1},
+        "source_path": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "width": {"type": ["integer", "null"], "exclusiveMinimum": 0},
+        "height": {"type": ["integer", "null"], "exclusiveMinimum": 0}
+      }
+    },
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "name", "source_format", "frames", "states", "evidence"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "kind": {"type": "string", "enum": ["picture", "shape", "icon", "font", "other"]},
+        "name": {"type": "string", "minLength": 1},
+        "source_format": {"type": "string", "minLength": 1},
+        "source_path": {"type": ["string", "null"]},
+        "frames": {"type": "array", "items": {"$ref": "#/$defs/resource_frame"}, "minItems": 1},
+        "states": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "frame_ids"],
+            "properties": {
+              "name": {"type": "string", "minLength": 1},
+              "frame_ids": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1, "uniqueItems": true}
+            }
+          }
+        },
+        "properties": {"type": "object", "additionalProperties": true},
+        "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}, "minItems": 1}
+      }
+    },
+    "macro": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "source_format", "body", "trigger", "execution", "protection", "evidence"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "source_format": {"type": "string", "enum": ["edm", "ebm", "mlb", "unknown"]},
+        "source_path": {"type": ["string", "null"]},
+        "sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+        "body": {"type": "string"},
+        "trigger": {"type": "object", "additionalProperties": true},
+        "execution": {"type": "object", "additionalProperties": true},
+        "protection": {"type": "object", "additionalProperties": true},
+        "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}, "minItems": 1}
+      }
+    },
+    "template": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "source_kind", "member_object_ids", "custom_properties", "methods", "events", "evidence"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "source_kind": {"type": "string", "minLength": 1},
+        "member_object_ids": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+        "custom_properties": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "data_type"],
+            "properties": {
+              "name": {"type": "string", "minLength": 1},
+              "data_type": {"type": "string", "minLength": 1},
+              "default": {}
+            }
+          }
+        },
+        "methods": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "actions"],
+            "properties": {
+              "name": {"type": "string", "minLength": 1},
+              "parameters": {"type": "array", "items": {"type": "string"}},
+              "actions": {"type": "array", "items": {"$ref": "#/$defs/action"}, "minItems": 1}
+            }
+          }
+        },
+        "events": {"type": "array", "items": {"$ref": "#/$defs/event"}},
+        "definition": {"type": "object", "additionalProperties": true},
+        "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}, "minItems": 1}
+      }
+    },
+    "unsupported": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "source_ref", "category", "reason", "fallback", "evidence"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "source_ref": {"type": "string", "minLength": 1},
+        "category": {"type": "string", "enum": ["object", "property", "event", "resource", "macro", "template", "security", "other"]},
+        "reason": {"type": "string", "minLength": 1},
+        "fallback": {"type": "string", "minLength": 1},
+        "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}, "minItems": 1}
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_object_count", "mapped_count", "partial_count", "unsupported_count", "notes"],
+      "properties": {
+        "source_object_count": {"type": "integer", "minimum": 0},
+        "mapped_count": {"type": "integer", "minimum": 0},
+        "partial_count": {"type": "integer", "minimum": 0},
+        "unsupported_count": {"type": "integer", "minimum": 0},
+        "notes": {"type": "string"}
+      }
+    }
+  }
+}

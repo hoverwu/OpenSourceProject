@@ -1,5 +1,9 @@
 # -*- coding: utf-8 -*-
-"""把 ebx-screen/1.0 转为 EBX 原生 Screen View 并安全导入（hoverwu / 0.2.0）。"""
+"""把 ebx-screen/1.0 转为 EBX 原生 Screen View 并安全导入（hoverwu / 0.2.8）。
+
+0.2.8: indicator/Lamp 支持 text_states（String://...:ID[n] 状态文字数组）。
+0.2.7: indicator/Lamp 支持 state_count + fill_states/font_color_states 原生状态数组。
+"""
 import argparse
 import json
 import os
@@ -20,9 +24,36 @@ else:
 
 TYPE_MAP = {
     "static_text": "Text",
+    "text_input": "TextInput",
     "numeric_display": "Numeric",
     "indicator": "Lamp",
     "button": "Button",
+    "rectangle": "Rectangle",
+    "ellipse": "Ellipse",
+}
+SHAPE_PROPERTY_MAP = {
+    "frame_color": "frameColor",
+    "fill": "fill",
+    "style": "style",
+    "rotation": "rotation",
+    "visible": "visible",
+    "pinned": "pinned",
+    "comment": "comment",
+}
+RECTANGLE_PROPERTY_MAP = {**SHAPE_PROPERTY_MAP, "frame_radius": "frameRadius"}
+STYLE_PROPERTY_MAP = {
+    "border": "border",
+    "font_color": "fontColor",
+    "font_size": "fontSize",
+    "font_bold": "fontBold",
+    "font_italic": "fontItalic",
+    "font_underline": "fontUnderline",
+    "fill": "fill",
+    "alignment": "alignment",
+    "visible": "visible",
+    "pinned": "pinned",
+    "rotation": "rotation",
+    "comment": "comment",
 }
 
 
@@ -55,18 +86,71 @@ def convert(data, screen_name=None, variable_scope="Project", screens=None, omit
             "width": element["w"],
             "height": element["h"],
         }
-        if not omit_text and "text" in element:
-            properties["text"] = element["text"]
-        if object_type in ("Numeric", "Lamp") and element.get("tag"):
-            field = "value" if object_type == "Numeric" and element.get("readonly") is False else "readValue"
-            properties[field] = variable_reference(element["tag"], variable_scope)
-        if object_type == "Numeric" and "readonly" in element:
-            properties["readOnly"] = element["readonly"]
-        if not omit_text and object_type == "Button" and element.get("label") is not None:
-            properties["text"] = element["label"]
+        if object_type in ("Rectangle", "Ellipse"):
+            for forbidden in ("text", "tag", "readonly"):
+                if forbidden in element:
+                    raise ValueError("Shape 不支持字段: %s" % forbidden)
+            if object_type == "Ellipse" and "frame_radius" in element:
+                raise ValueError("Ellipse 不支持 frameRadius")
+            property_map = RECTANGLE_PROPERTY_MAP if object_type == "Rectangle" else SHAPE_PROPERTY_MAP
+            for source_key, native_key in property_map.items():
+                if source_key in element:
+                    value = element[source_key]
+                    # EBX 回读把整数 rotation 规范化为 "Ndeg"；直接生成规范值，
+                    # 避免 importScreenView 成功但 verify_readback 因 0 vs "0deg" 误判。
+                    if native_key == "rotation":
+                        value = "%ddeg" % value
+                    properties[native_key] = value
+        else:
+            if not omit_text and "text" in element:
+                properties["text"] = element["text"]
+            if object_type in ("Numeric", "Lamp") and element.get("tag"):
+                field = "value" if object_type == "Numeric" and element.get("readonly") is False else "readValue"
+                properties[field] = variable_reference(element["tag"], variable_scope)
+            if object_type == "Lamp" and "state_count" in element:
+                properties["stateCount"] = element["state_count"]
+                properties["stateMapping"] = {"mode": "simple"}
+                if "readValue" not in properties:
+                    properties["readValue"] = 0
+                if "fill_states" in element:
+                    properties["fill"] = list(element["fill_states"])
+                if "font_color_states" in element:
+                    properties["fontColor"] = list(element["font_color_states"])
+                # Lamp.text 数组只接受 String://...:ID[n] 资源引用（displayString）。
+                if "text_states" in element:
+                    properties["text"] = list(element["text_states"])
+                else:
+                    properties["text"] = None
+                properties["picture"] = None
+            if object_type == "Numeric" and "readonly" in element:
+                properties["readOnly"] = element["readonly"]
+            if not omit_text and object_type in ("Button", "TextInput") and element.get("label") is not None:
+                properties["text"] = element["label"]
+        # 显示样式对所有对象生效；原生 Text 默认黑字在深色画面上不可见，
+        # 因此 font_color/font_size/alignment 等必须能从中间格式透传。
+        # 注意：TextInput 不接受 fontItalic/fontUnderline，需按对象类型过滤。
+        unsupported = set()
+        if object_type == "TextInput":
+            unsupported = {"fontItalic", "fontUnderline"}
+        for source_key, native_key in STYLE_PROPERTY_MAP.items():
+            if source_key in element and native_key not in unsupported:
+                value = element[source_key]
+                if native_key == "rotation":
+                    value = "%ddeg" % value
+                # EBX 回读把整数 fontSize 规范化为 "Npx"；直接生成规范值，
+                # 避免 importScreenView 成功但双回读因 14 vs "14px" 误判。
+                if native_key == "fontSize" and isinstance(value, int) and not isinstance(value, bool):
+                    value = "%dpx" % value
+                properties[native_key] = value
+        # TextInput 默认带系统输入盒底图（Picture://System::System Input Box ...），
+        # 会把纯文字标签渲染成浅色输入框、浅色字不可见。内联文字场景必须显式解绑。
+        if object_type == "TextInput" and "picture" not in element:
+            properties["picture"] = None
         events = []
         task = element.get("task")
         if task:
+            if object_type != "Button":
+                raise ValueError("task 只允许出现在 Button 上: %s" % element["name"])
             if task.get("type") != "switch_screen":
                 raise ValueError("不支持的 task.type: %r" % task.get("type"))
             target = task.get("target")
@@ -108,6 +192,15 @@ def convert(data, screen_name=None, variable_scope="Project", screens=None, omit
     }
 
 
+def _canonical_expected_property(value):
+    """EBX normalizes all-equal dense state arrays to a scalar on readback."""
+    if (isinstance(value, list) and value
+            and all(isinstance(item, str) for item in value)
+            and len(set(value)) == 1):
+        return value[0]
+    return value
+
+
 def verify_readback(readback, archive):
     screen = readback["screen"]
     expected = {obj["name"]: obj for obj in archive["body"]["screens"][0]["objects"]}
@@ -124,8 +217,17 @@ def verify_readback(readback, archive):
         for key in ("x", "y", "width", "height"):
             if exp["properties"].get(key) != got.get("properties", {}).get(key):
                 errors.append("%s %s 不一致" % (name, key))
-        for key in ("text", "readOnly", "readValue", "value"):
-            if key in exp["properties"] and exp["properties"][key] != got.get("properties", {}).get(key):
+        for key in (
+            "text", "readOnly", "readValue", "value", "frameColor", "fill", "style",
+            "frameRadius", "rotation", "visible", "pinned", "comment",
+            "fontColor", "fontSize", "fontBold", "fontItalic", "fontUnderline", "alignment",
+            "border", "picture", "stateCount", "stateMapping",
+        ):
+            if key not in exp["properties"]:
+                continue
+            expected_value = _canonical_expected_property(exp["properties"][key])
+            actual_value = got.get("properties", {}).get(key)
+            if expected_value != actual_value:
                 errors.append("%s %s 不一致" % (name, key))
         actual_events = {event["id"]: event for event in got.get("events", [])}
         for event in exp["events"]:
@@ -140,21 +242,27 @@ def verify_readback(readback, archive):
 
 
 def import_succeeded(imported):
-    if not imported.get("success", False):
+    if not isinstance(imported, dict) or imported.get("success") is not True:
         return False
     changeset = imported.get("changeset_result", imported)
-    if not changeset.get("all_ok", False):
+    if not isinstance(changeset, dict) or changeset.get("all_ok") is not True:
         return False
-    if imported.get("unresolved_references") or changeset.get("unresolved_references"):
+    # Screen View responses include anonymous operations; object count is not an operation-count contract.
+    operations = changeset.get("per_operation")
+    if not isinstance(operations, list) or not operations:
         return False
-    if imported.get("missing_references") or changeset.get("missing_references"):
-        return False
-    return all(
-        operation.get("success", False)
-        and not operation.get("unresolved_references")
-        and not operation.get("missing_references")
-        for operation in changeset.get("per_operation", [])
-    )
+    containers = [imported, changeset]
+    for operation in operations:
+        if not isinstance(operation, dict) or operation.get("success") is not True:
+            return False
+        containers.append(operation)
+    for container in containers:
+        for key in ("unresolved_references", "missing_references"):
+            if key in container:
+                references = container[key]
+                if not isinstance(references, list) or references:
+                    return False
+    return True
 
 
 def load_spec(path, screens=None):
@@ -195,6 +303,10 @@ def validate_native_schema(archive, schema, schema_version=None):
             "message": "实时 Screen View Schema 必须是 JSON 对象",
             "schema_version": schema_version,
         }
+    # Socket 返回 {"ok":true,"result":<schema>}；离线复核若直接传外层，
+    # 会把 archive 当成与顶层 ok/result 无关的数据而“假通过”。此处统一解包。
+    if isinstance(schema.get("result"), dict) and "ok" in schema:
+        schema = schema["result"]
     validator_type = jsonschema.validators.validator_for(schema)
     try:
         validator_type.check_schema(schema)
@@ -249,6 +361,9 @@ def import_archive(client, archive, evidence_dir=None, dry_run=False):
 
     def finish(code=None, message=None):
         evidence["elapsed_seconds"] = round(time.perf_counter() - started, 3)
+        # importScreenView 只改当前工程内存，不会写 .ebxprj；真实导入后必须 Save As/Ctrl+S。
+        evidence["save_required"] = not dry_run
+        evidence["project_file_written"] = False
         if evidence_dir:
             os.makedirs(evidence_dir, exist_ok=True)
             write_json(os.path.join(evidence_dir, "native_codegen_archive.json"), archive)
@@ -273,6 +388,9 @@ def import_archive(client, archive, evidence_dir=None, dry_run=False):
                 and (evidence["verification_full"] or {}).get("ok")
             )
             result["code"] = "IMPORT_OK" if result["ok"] else "READBACK_MISMATCH"
+            if result["ok"]:
+                result["hint"] = ("importScreenView 只写入当前工程内存；请调用 ebx_save_as 或 Ctrl+S "
+                                  "保存为 .ebxprj，关闭重开后再做持久化回读。")
         return result
 
     try:

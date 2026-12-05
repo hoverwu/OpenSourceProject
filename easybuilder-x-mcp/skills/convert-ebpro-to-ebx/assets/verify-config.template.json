@@ -1,0 +1,11 @@
+{
+  "port": 0,
+  "tools_dir": "<absolute-path-to-repo-tools-directory>",
+  "output_dir": "<run-directory>/ebx-output/reopen-verification",
+  "screens": [
+    {
+      "name": "<target-screen-name>",
+      "archive": "<run-directory>/<target-screen-name>.native.json"
+    }
+  ]
+}

@@ -10,6 +10,27 @@ from pathlib import Path
 import ebx_native_reuse as reuse
 
 
+_UNSET = object()
+
+
+def successful_import():
+    return {
+        "success": True,
+        "changeset_result": {
+            "all_ok": True,
+            "missing_references": [],
+            "per_operation": [{
+                "created_entity_name": "",
+                "created_instance_name": "",
+                "error_code": "",
+                "message": "",
+                "success": True,
+                "unresolved_references": [],
+            }],
+        },
+    }
+
+
 def archive():
     return {
         "header": {"schemaVersion": "1.1", "contentType": "view", "appVersion": "test"},
@@ -27,11 +48,12 @@ def archive():
 
 
 class FakeClient:
-    def __init__(self, conflict=False, import_ok=True, snapshot=True):
+    def __init__(self, conflict=False, import_ok=True, snapshot=True, import_result=_UNSET):
         self.source = archive()
         self.conflict = conflict
         self.import_ok = import_ok
         self.snapshot = snapshot
+        self.import_result = import_result
         self.calls = []
         self.imported = []
         self.snapshot_path = None
@@ -47,9 +69,13 @@ class FakeClient:
             if not self.import_ok:
                 return {"ok": True, "result": {"success": False, "changeset_result": {"all_ok": False, "per_operation": []}}}
             self.imported = copy.deepcopy(params["archive"]["body"]["screens"])
-            return {"ok": True, "result": {"success": True, "changeset_result": {"all_ok": True, "missing_references": [], "per_operation": [
-                {"success": True, "unresolved_references": []} for _ in self.imported
-            ]}}}
+            if self.import_result is _UNSET:
+                result = {"success": True, "changeset_result": {"all_ok": True, "missing_references": [], "per_operation": [
+                    {"success": True, "unresolved_references": []} for _ in self.imported
+                ]}}
+            else:
+                result = copy.deepcopy(self.import_result)
+            return {"ok": True, "result": result}
         if method == "getViewByScreenName":
             screen = next((item for item in self.imported if item["name"] == params["screen_name"]), None)
             if screen is None:
@@ -116,6 +142,105 @@ class NativeReuseTests(unittest.TestCase):
             result = reuse.clone_screens(client, "源画面", ["副本"], False, False, self.temp.name)
             self.assertFalse(result["ok"])
             self.assertEqual(result["code"], "CLONE_VERIFY_FAILED")
+
+    def test_clone_gate_rejects_malformed_import_results_without_raising(self):
+        malformed = [
+            None,
+            [],
+            "success",
+            {},
+            {"success": True, "changeset_result": None},
+            {"success": True, "changeset_result": []},
+            {"success": True, "changeset_result": {"all_ok": True}},
+            {"success": True, "changeset_result": {"all_ok": True, "per_operation": None}},
+            {"success": True, "changeset_result": {"all_ok": True, "per_operation": []}},
+            {"success": True, "changeset_result": {"all_ok": True, "per_operation": [None]}},
+        ]
+        for imported in malformed:
+            with self.subTest(imported=imported), FakeClient(import_result=imported) as client:
+                result = reuse.clone_screens(client, "源画面", ["副本"], False, False, self.temp.name)
+                self.assertFalse(result["ok"])
+                self.assertFalse(result["import_succeeded"])
+                self.assertEqual(result["code"], "CLONE_VERIFY_FAILED")
+                self.assertTrue(all(item["ok"] for item in result["verification"]))
+
+    def test_clone_gate_does_not_synthesize_success_at_any_level(self):
+        for level in ("import", "changeset", "operation"):
+            for value in (_UNSET, False, None, 1, "true"):
+                imported = successful_import()
+                if level == "import":
+                    container = imported
+                    key = "success"
+                elif level == "changeset":
+                    container = imported["changeset_result"]
+                    key = "all_ok"
+                else:
+                    container = imported["changeset_result"]["per_operation"][0]
+                    key = "success"
+                if value is _UNSET:
+                    container.pop(key)
+                else:
+                    container[key] = value
+                with self.subTest(level=level, value=value), FakeClient(import_result=imported) as client:
+                    result = reuse.clone_screens(client, "源画面", ["副本"], False, False, self.temp.name)
+                    self.assertFalse(result["ok"])
+                    self.assertFalse(result["import_succeeded"])
+                    self.assertEqual(result["code"], "CLONE_VERIFY_FAILED")
+                    self.assertTrue(all(item["ok"] for item in result["verification"]))
+
+    def test_clone_gate_rejects_failed_and_unresolved_operations(self):
+        failed = successful_import()
+        failed["changeset_result"]["per_operation"][0]["success"] = False
+
+        unresolved = successful_import()
+        unresolved["changeset_result"]["per_operation"][0]["unresolved_references"] = [
+            {"path": "Variable://Project/missing"}
+        ]
+
+        missing = successful_import()
+        missing["changeset_result"]["missing_references"] = [{"path": "Variable://Project/missing"}]
+
+        top_unresolved = successful_import()
+        top_unresolved["unresolved_references"] = [{"path": "Variable://Project/missing"}]
+
+        malformed_reference = successful_import()
+        malformed_reference["changeset_result"]["per_operation"][0]["unresolved_references"] = None
+
+        for imported in (failed, unresolved, missing, top_unresolved, malformed_reference):
+            with self.subTest(imported=imported), FakeClient(import_result=imported) as client:
+                result = reuse.clone_screens(client, "源画面", ["副本"], False, False, self.temp.name)
+                self.assertFalse(result["ok"])
+                self.assertFalse(result["import_succeeded"])
+                self.assertEqual(result["code"], "CLONE_VERIFY_FAILED")
+                self.assertTrue(all(item["ok"] for item in result["verification"]))
+
+    def test_clone_accepts_anonymous_operations_without_count_inference(self):
+        imported = successful_import()
+        imported["changeset_result"]["per_operation"].append({
+            "success": True,
+            "unresolved_references": [],
+        })
+        with FakeClient(import_result=imported) as client:
+            result = reuse.clone_screens(client, "源画面", ["副本"], False, False, self.temp.name)
+        self.assertTrue(result["ok"])
+        self.assertTrue(result["import_succeeded"])
+        self.assertEqual(result["objects_per_screen"], 1)
+        self.assertEqual(len(imported["changeset_result"]["per_operation"]), 2)
+
+    def test_clone_readback_failure_is_independent_of_import_success(self):
+        class ChangedReadbackClient(FakeClient):
+            def call(self, method, params=None):
+                response = super().call(method, params)
+                if method == "getViewByScreenName":
+                    response["result"]["screen"]["objects"][0]["properties"]["x"] += 1
+                return response
+
+        with ChangedReadbackClient() as client:
+            result = reuse.clone_screens(client, "源画面", ["副本"], False, False, self.temp.name)
+        self.assertTrue(result["import_succeeded"])
+        self.assertFalse(result["verification"][0]["ok"])
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["code"], "CLONE_VERIFY_FAILED")
 
     def test_duplicate_and_source_names_are_rejected(self):
         with self.assertRaises(reuse.PatchError):

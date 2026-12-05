@@ -1,8 +1,10 @@
 # EasyBuilder X MCP + Skill
 
-作者 hoverwu · 版本 0.8.1（MCP 服务器 0.6.0，31 个注册工具 / 4 个常驻入口）· 实测版本 EasyBuilder X V1.01.376s
+作者 hoverwu · 版本 0.9.0（MCP 服务器 0.6.2，31 个注册工具 / 4 个常驻入口）· 实测版本 EasyBuilder X V1.01.376s
 
 用 Windows UIA 与本机 Screen View 技术预览控制威纶通 / 威纶（WEINVIEW / Weintek）**EasyBuilder X**（EBX）HMI 组态软件，提供画面 JSON 生成、校验、导入、增量补丁与验收工具。
+
+配套 `skills/convert-ebpro-to-ebx/` 提供通用的 EasyBuilder Pro（`.cmtp/.emtp`）→ EasyBuilder X 转换流水线；它把源证据分为 `source_backed` / `visual_reconstruction` / `marker`，并复用本包的 Schema、导入、双回读与验收工具。
 
 > EBX 没有公开承诺的稳定 API：没有 COM/SDK/插件，`.ebxprj` 是加密二进制容器。通用可控入口是 Windows UIA；Ribbon 与画布不可见，只能按窗口内坐标操作。另一个快速入口是 V1.01.376s 本机技术预览，但不得当成官方稳定接口。
 
@@ -63,14 +65,24 @@ easybuilder-x-mcp/
     ebx_screen_importer.py       UIA 逐元件重建
     ebx_layout.py                MCP 与导入器共用 Ribbon 坐标
     validate_screen_json.py      画面 JSON 校验
+    validate_cmtp_intermediate.py CMTP 中间模型校验
     export_screen_json.py        已有 spec → ebx-screen/1.0 JSON
     mcp_call_once.py             命令行调用 MCP 工具
     sync_skill.py                同步 Skill + references 并校验 SHA-256
     test_ebx_*.py                原生协议/转换/补丁/MCP 离线测试
-    test_validate_screen_json.py 验证器回归测试
+    test_validate_*.py           JSON 校验器回归测试
     del_screen.py                按名字删除画面
     ebx_probe.py / ebx_act.py    UIA 探针与驱动兜底
     sendinput.py                 SendInput 真实按键
+  skills/
+    convert-ebpro-to-ebx/        通用 EBPro(.cmtp/.emtp) → EBX 转换 Skill
+      SKILL.md                   转换入口：三态 claim、流水线、门禁
+      references/                源提取、画面 spec、原生 Screen View、验收与回滚
+      scripts/                   清单、spec 构建、批量导入、重开回读、字符串表
+      assets/                    spec / manifest / result / verify 模板
+  coordination/
+    schemas/cmtp-intermediate-1.0.schema.json   中间模型契约
+    fixtures/cmtp-intermediate-1.0.sample.json  校验样例
   references/
     EASYBUILDERX-UIA-AGENT-GUIDE.md   UIA 与原生预览知识手册
     EBX-MCP-CONTROL-PLAN.md           控制方案
@@ -83,6 +95,10 @@ easybuilder-x-mcp/
     IMPORT_README.md                 UIA 导入前提与排错
     EXPORT_IMPORT_RUNBOOK.md         导出与导入过程
 ```
+
+## EBPro → EBX 转换 Skill
+
+`skills/convert-ebpro-to-ebx/` 适用于任意 EBPro `.cmtp/.emtp` 工程和任意画面数，不绑定单一项目、页面或端口。它提供源侧清单、声明式 `ebx-screen-spec/1.0`、批量 Screen View 导入、实时 Schema/冲突/dry-run/双回读门禁、Save As 关闭重开验证、A0–A7 验收与回滚，并显式区分 `source_backed`、`visual_reconstruction` 和 `marker` 三种证据等级。入口见 [skills/convert-ebpro-to-ebx/SKILL.md](skills/convert-ebpro-to-ebx/SKILL.md)。
 
 ## 安装
 
@@ -181,11 +197,11 @@ python tools\ebx_native_patch.py apply out\监控.patch.json
 ```bat
 cd /d "<本目录>"
 python -m unittest discover -s tools -p "test_ebx_*.py"
-python -m unittest discover -s tools -p "test_validate_screen_json.py"
-python -m py_compile ebx_mcp_server.py tools\ebx_ai_socket.py tools\ebx_mcp_catalog.py tools\ebx_native_codegen.py tools\ebx_native_patch.py tools\ebx_native_reuse.py
+python -m unittest discover -s tools -p "test_validate_*.py"
+python -m py_compile ebx_mcp_server.py tools\ebx_ai_socket.py tools\ebx_mcp_catalog.py tools\ebx_native_codegen.py tools\ebx_native_patch.py tools\ebx_native_reuse.py tools\validate_screen_json.py tools\validate_cmtp_intermediate.py
 ```
 
-当前完整离线回归共 79 项通过（75 项 EBX + 4 项验证器）。不要对 `tools/` 使用宽泛 `test_*.py` 发现；生产包只保留纯离线测试。
+当前完整离线回归共 123 项（104 项 EBX + 19 项验证器）；其中 4 项需要本机 `out/ai_socket/getScreenViewJsonSchema.json` 快照，发布包没有 `out/` 时会自动跳过。不要对 `tools/` 使用宽泛 `test_*.py` 发现；生产包只保留纯离线测试。
 
 ## 安全与边界
 

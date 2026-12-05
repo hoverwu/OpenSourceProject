@@ -98,9 +98,9 @@ def clone_screens(client, source_screen, new_names, dry_run=False, snapshot=Fals
         plan["elapsed_seconds"] = round(time.perf_counter() - started, 4)
         return plan
     imported = require_ok(client.call("importScreenView", {"archive": archive}))
-    changeset = imported.get("changeset_result", imported)
-    plan["import_succeeded"] = import_succeeded({"success": True, **imported})
-    plan["missing_references"] = changeset.get("missing_references", [])
+    plan["import_succeeded"] = import_succeeded(imported)
+    changeset = imported.get("changeset_result", imported) if isinstance(imported, dict) else None
+    plan["missing_references"] = changeset.get("missing_references", []) if isinstance(changeset, dict) else None
     checks = []
     for name in names:
         try:

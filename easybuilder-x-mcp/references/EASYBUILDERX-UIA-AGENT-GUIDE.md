@@ -1,6 +1,6 @@
 # EasyBuilder X V1.01.376s（威纶通）— UIA 操控知识库（给 Agent 读）
 
-作者：hoverwu ｜ 版本：0.5.1 ｜ 建立：2026-11-06 ｜ 更新：2026-11-25 ｜ 适用：EasyBuilder X V1.01.376s（build 2026.10.14，WEINVIEW 版），默认安装位置 `%ProgramFiles%\EasyBuilderX\EasyBuilderX.exe`（可用环境变量 `EBX_EXE` 覆盖）
+作者：hoverwu ｜ 版本：0.5.2 ｜ 建立：2026-11-06 ｜ 更新：2026-12-05 ｜ 适用：EasyBuilder X V1.01.376s（build 2026.10.14，WEINVIEW 版），默认安装位置 `%ProgramFiles%\EasyBuilderX\EasyBuilderX.exe`（可用环境变量 `EBX_EXE` 覆盖）
 
 本文只写"怎么读、怎么点、哪里会失败"。所有坐标、AutomationId、尺寸均为本机实测；未实测的推断单独标注"未验证"，不得当结论用。
 
@@ -12,7 +12,7 @@
 
 1. **不需要提权。** EBX 全系 manifest `asInvoker`，以 Medium IL 运行；普通权限进程的 UIA 能完整读面板、点对话框。这点与 Sysmac Studio（High IL）相反。
 2. **Ribbon 对 UIA 完全不可见。** 只能坐标点击；页签行 `y=51`，按钮行 `y=100`（窗口内坐标）。
-3. **坐标是窗口内坐标。** 屏幕坐标 = 窗口内坐标 + 主窗 `BoundingRectangle` 左上角。窗口每次启动位置都可能不同（实测出现过 `(79,34)` 与 `(96,18)`），必须每次现读，禁止硬编码屏幕坐标。
+3. **坐标是窗口内坐标。** 屏幕坐标 = 窗口内坐标 + 主窗 `BoundingRectangle` 左上角。窗口每次启动位置都可能不同，必须每次现读，禁止硬编码屏幕坐标。
 4. **对话框不在主窗 UIA 子树里。** 保存/打开等 `#32770` 必须 `EnumWindows` 后 `ControlFromHandle`。
 5. **画布内容不暴露。** 元件放置、选中、拖动只能坐标化；右侧属性面板可 UIA 语义操作。
 6. **没有公开稳定的编程接口。** 无 COM/SDK/插件/工程文件 CLI；`.ebxprj` 是加密二进制容器，不能离线生成或打补丁。UIA 是唯一通用入口；另有一个门控的本机技术预览 Socket，见 §10.7，不能当官方承诺。
@@ -44,7 +44,7 @@
 
 ```
 <项目根>\
-  ebx_mcp_server.py        # 31 个注册工具 / 4 个常驻入口，FastMCP HTTP（v0.6.0）
+  ebx_mcp_server.py        # 31 个注册工具 / 4 个常驻入口，FastMCP HTTP（v0.6.2）
   start-ebx-mcp.bat        # 普通权限启动（无需 UAC），监听 127.0.0.1:8788
   ebx-mcp-smoke-test.py    # 自检：分层目录 + 检索 + 代理 + 旧工具直调
   SKILL.md                 # Skill 源稿（与 MCP 同目录）
@@ -69,7 +69,7 @@ python ebx-mcp-smoke-test.py 8788
 
 MCP 注册（需用户点头且**新开会话**才生效）：`{ "url": "http://127.0.0.1:8788/mcp" }`
 
-**v0.6.0 采用分层目录：31 个工具仍全部注册，但 `tools/list` 只常驻 4 个入口。** 按工具名、描述、输入/输出 Schema 的 JSON 序列化字节实测为 11,793 → 1,664 B，初始目录负载减少 85.9%；不等于实际 Token 或账单精确降幅。
+**v0.6.0 起采用分层目录：31 个工具仍全部注册，但 `tools/list` 只常驻 4 个入口。** 按工具名、描述、输入/输出 Schema 的 JSON 序列化字节实测为 11,793 → 1,664 B，初始目录负载减少 85.9%；不等于实际 Token 或账单精确降幅。
 
 | 常驻入口 | 用法 |
 | --- | --- |
@@ -127,7 +127,7 @@ MCP 注册（需用户点头且**新开会话**才生效）：`{ "url": "http://
 ### 4.1 坐标系与主窗
 
 - 主窗类 `Qt5QWindowIcon`，标题 `<工程名>.ebxprj - EasyBuilder X - V1.01.376s`（欢迎页无 `.ebxprj` 段）。
-- 实测矩形：`1722x919`；左上角会变（`79,34` / `96,18` 都出现过）。
+- 实测矩形：`1722x919`（随分辨率/窗口状态变化）；左上角每次启动都可能不同。
 - 截图坐标 = 窗口内坐标；屏幕坐标 = 截图坐标 + 矩形左上角。
 - 状态栏含光标坐标、元件尺寸、缩放 `100%`、`CAP/NUM/SCRL`。
 
@@ -200,7 +200,7 @@ MCP 注册（需用户点头且**新开会话**才生效）：`{ "url": "http://
 
 ## 5. 已验证的端到端配方
 
-> 以下全部通过专用 MCP 工具实测（2026-11-06，窗口原点 `96,18` 的会话）。窗口移动后坐标仍有效，因为全部是窗口内坐标。
+> 以下全部通过专用 MCP 工具实测（2026-11-06 的会话）。窗口移动后坐标仍有效，因为全部是窗口内坐标。
 
 ### 5.1 启动与就绪
 
@@ -255,7 +255,7 @@ MCP 注册（需用户点头且**新开会话**才生效）：`{ "url": "http://
 
 1. `uiautomation 2.0.29` **没有** `IsVisible`；`IsOffscreen` 是**属性**（`not c.IsOffscreen`），调用会 `'bool' object is not callable`。
 2. `EnumProcessModulesEx` 必须从 `psapi.dll` 取，且显式声明 `argtypes`（`c_void_p`），否则 64 位指针截断 `OverflowError`。
-3. 截图坐标 ≠ 屏幕坐标；窗口每次启动位置不同（实测 79,34 与 96,18）。所有点击走"窗口内坐标 + 现读 rect"。
+3. 截图坐标 ≠ 屏幕坐标；窗口每次启动位置不同。所有点击走"窗口内坐标 + 现读 rect"。
 4. 对话框有两种宿主：原生文件框/消息框是独立顶层 `#32770`（`EnumWindows + ControlFromHandle`）；EBX 自己的 Qt 消息框（如「是否要保存该工程文件?」）是无标题顶层 `Qt5QWindowIcon`；另一些对话框以子 `WindowControl` 挂在主窗子树里。找对话框时要同时覆盖三处，并跳过 1×1 的 `Qt5QWindowToolSaveBits*` 隐层窗口。
 5. Ribbon 完全不可 UIA；纯图标按钮 Name 为空，只能坐标。
 6. `Ctrl+S` 对新工程无效（不脏不存）；统一走"另存为"。`SendKeys` 与 `WM_KEYDOWN` 对 Qt 无效，必须 `SendInput`。
@@ -678,5 +678,6 @@ python tools\ebx_native_reuse.py clone --source "源画面" --names "副本1,副
 | 2026-11-25 | 0.4.0 | 新增 §10.9 原生画面克隆、轻量查询与 PNG 快照：批量导入、逐画面语义哈希、严格引用判定与部分失败边界；Socket 自动端口缓存；MCP v0.5.0（29 工具）；两个 8 控件副本哈希/快照一致，全工程 133 对象查询约 0.024 s；修复欢迎页 `ebx_open` 工具栏入口；61 项离线测试通过 |
 | 2026-11-25 | 0.5.0 | 新增 §10.11 官方规范核查与导入安全门：未找到公开完整 Screen View JSON 规范；实时 Draft 2020-12 Schema 校验、冲突阻断、dry-run、严格成功判定与双重回读；MCP v0.6.0 改为 4 个常驻入口 + 七领域分层目录，31 个工具保留直调；新增原生生成/导入 MCP 封装；72+4 项离线测试通过 |
 | 2026-11-25 | 0.5.1 | 修复 `sync_skill.py` 只复制 `SKILL.md`、遗漏 `references/` 的部署缺陷；同步脚本同时部署四份文件，支持开发布局与发布包布局，并逐一校验 SHA-256；新增 3 项同步回归，当前完整离线回归 75+4 = 79 项 |
+| 2026-12-05 | 0.5.2 | MCP 0.6.2；新增 EBPro→EBX 通用转换 Skill（`skills/convert-ebpro-to-ebx/`）、CMTP 中间格式校验与样例 Schema；Lamp `text_states`；窄回归 104/104 + 19/19（4 项实时 Schema 测试在无本机快照时跳过） |
 
 > 之后每次在本会话获得新知识，追加一行并把改动写进对应小节；同时同步 `EBX-MCP-CONTROL-PLAN.md`、`RESEARCH-LEDGER.md` 与 Skill。

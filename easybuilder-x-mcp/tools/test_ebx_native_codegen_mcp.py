@@ -45,9 +45,9 @@ class NativeCodegenMCPTests(unittest.TestCase):
         with patch.object(server, "native_prepare_archive", return_value=(self.archive, self.validation)), \
                 patch.object(server, "native_import_archive", return_value=response) as import_archive, \
                 patch.object(server, "EBXSocket") as socket:
-            result = server.ebx_native_import("input.json", dry_run=True, port=18777, evidence_dir="evidence")
+            result = server.ebx_native_import("input.json", dry_run=True, port=18080, evidence_dir="evidence")
         self.assertEqual(result, response)
-        socket.assert_called_once_with(18777)
+        socket.assert_called_once_with(18080)
         self.assertEqual(import_archive.call_args.args[1], self.archive)
         self.assertTrue(import_archive.call_args.args[3])
         self.assertTrue(import_archive.call_args.args[2].replace("\\", "/").endswith("/evidence"))
